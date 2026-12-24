@@ -154,6 +154,7 @@
           <div class="field">
             <label class="lb">API key</label>
             <input type="password" id="apiKey" placeholder="paste your key (kept in this browser only)" autocomplete="off">
+            <a class="keylink" id="keyShow" href="#" style="margin-top:4px">show key</a>
           </div>
           <div class="field">
             <label class="lb">Base URL</label>
@@ -386,7 +387,7 @@
     btn.disabled = true;
     $("testResult").textContent = "testing…";
     fetch("/api/test", {method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({llm:{api_key:$("apiKey").value.trim(), base_url:$("baseUrl").value.trim(), model:$("model").value.trim()}})})
+      body: JSON.stringify({llm:{api_key:keyVal(), base_url:$("baseUrl").value.trim(), model:$("model").value.trim()}})})
       .then(function(r){return r.json()})
       .then(function(j){
         if(j.ok) $("testResult").textContent = "✓ " + j.detail;
@@ -419,7 +420,19 @@
   $("provider").onchange = function(){ applyProvider(this.value); };
   $("modelPick").onchange = function(){ if(this.value) $("model").value = this.value; };
 
-  function hasKey(){ return $("apiKey").value.trim().length > 0; }
+  function cleanKey(v){
+    return String(v || "").trim().replace(/^["']+|["']+$/g, "").replace(/\s+/g, "");
+  }
+  function keyVal(){ return cleanKey($("apiKey").value); }
+  function hasKey(){ return keyVal().length > 0; }
+  var ks = $("keyShow");
+  if(ks) ks.onclick = function(e){
+    e.preventDefault();
+    var f = $("apiKey");
+    var show = f.type === "password";
+    f.type = show ? "text" : "password";
+    this.textContent = show ? "hide key" : "show key";
+  };
   function badge(){
     var m=$("modeBadge");
     if(hasKey()){ m.textContent="live · "+($("model").value||"model"); m.className="mode live"; }
@@ -479,13 +492,17 @@
 
   function showError(msg){
     var hint = "";
-    if(msg.indexOf("HTTP 401")>=0 || msg.indexOf("HTTP 403")>=0) hint = " — check the API key for this provider.";
+    if(msg.indexOf("Invalid API Key")>=0 || msg.indexOf("invalid_api_key")>=0) hint = " — the provider rejected the key. Copy it again from the provider console (no spaces or quotes) and press Test connection.";
+    else if(msg.indexOf("HTTP 401")>=0 || msg.indexOf("HTTP 403")>=0) hint = " — check the API key for this provider.";
     else if(msg.indexOf("HTTP 404")>=0) hint = " — the model id or base URL looks wrong; press Test connection.";
     else if(msg.indexOf("HTTP 429")>=0) hint = " — rate limit reached; wait or pick another provider.";
     else if(msg.indexOf("HTTP 400")>=0) hint = " — the provider rejected the request; check the model id.";
     else if(msg.indexOf("Failed to fetch")>=0) hint = " — network/CORS blocked; use the local live app.";
-    errBox.textContent = msg + hint; errBox.hidden = false;
-    stage.innerHTML='<div class="empty">No output — see the message on the right.</div>';
+    var full = msg + hint;
+    errBox.textContent = full; errBox.hidden = false;
+    var esc = String(full).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    stage.innerHTML = '<div class="empty" style="color:#b91c1c;max-width:560px;text-align:left">' + esc + '</div>';
+    if(window.console) console.error("[VectorForge]", full);
   }
 
   paint(); health(); fillProviders();

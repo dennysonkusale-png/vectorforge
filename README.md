@@ -44,6 +44,10 @@ All six read from one **brand block** (palette, typography, stroke weight, canva
 
 Paste a long prompt into the **Subject** field and it is attached automatically as `prompt.txt` (shown as a chip with its char and line count). The server reads the subject from that file. Prompts over 300 characters, or containing a line break, attach this way.
 
+## Voice prompt
+
+The mic button next to **Subject** uses the browser's Web Speech API (Chrome, Edge, Safari) to dictate your prompt. A short phrase fills the field; a long spoken prompt is attached as `prompt.txt` just like a long paste. The button is hidden where the browser has no speech support (e.g. Firefox).
+
 ## Quick start
 
 **Try the prototype** — open `prototype/index.html` in a browser. No server needed.

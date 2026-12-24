@@ -105,6 +105,14 @@
   .chip .x{border:0;background:none;color:var(--dim);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
   .chip .x:hover{color:var(--ink)}
   .hint{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px}
+  .subject-row{display:flex;gap:8px;align-items:center}
+  .subject-row input{flex:1;min-width:0}
+  .mic{flex:none;width:38px;height:38px;border:1px solid var(--line);background:var(--surface-2);
+    border-radius:9px;cursor:pointer;display:grid;place-items:center;color:var(--dim);padding:0}
+  .mic:hover{border-color:var(--p);color:var(--p)}
+  .mic.on{background:rgba(26,115,232,.12);border-color:var(--p);color:var(--p);animation:pulse 1.2s infinite}
+  .mic[hidden]{display:none}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
   .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface-2)}
   .seg button{
     font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
@@ -223,12 +231,17 @@
       <div class="studio-bar">
         <div class="grow">
           <label class="lb">Subject</label>
-          <input type="text" id="subject" value="cloud upload icon">
+          <div class="subject-row">
+            <input type="text" id="subject" value="cloud upload icon">
+            <button class="mic" id="mic" type="button" title="Voice prompt (speak your subject)" aria-label="Voice prompt">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3"/></svg>
+            </button>
+          </div>
           <div class="attach" id="attach" hidden>
             <span class="chip"><b id="attachName">prompt.txt</b><span class="meta" id="attachMeta"></span>
               <button class="x" id="attachDel" type="button" title="Remove file" aria-label="Remove file">×</button></span>
           </div>
-          <div class="hint">Paste a long prompt — it is attached automatically as prompt.txt</div>
+          <div class="hint" id="hint">Paste a long prompt — it is attached automatically as prompt.txt · or tap the mic to speak it</div>
         </div>
         <div>
           <label class="lb">Output format</label>
@@ -499,6 +512,45 @@
   });
   subjectInput.addEventListener("input", function(){ maybeAttach(this.value); });
   document.getElementById("attachDel").onclick=function(){ clearPrompt(); };
+
+  /* ---- voice prompt (Web Speech API) ---- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var micBtn = document.getElementById("mic");
+  var listening = false, rec = null;
+  function hintMsg(msg){
+    var h = document.getElementById("hint");
+    if(!h) return;
+    h.textContent = msg;
+    clearTimeout(h._t);
+    h._t = setTimeout(function(){ h.textContent = "Paste a long prompt — it is attached automatically as prompt.txt · or tap the mic to speak it"; }, 5000);
+  }
+  if(!SR){ micBtn.hidden = true; }
+  else {
+    micBtn.onclick = function(){
+      if(listening){ try{ rec.stop(); }catch(e){} return; }
+      try{ rec = new SR(); }catch(e){ hintMsg("Voice not available: " + e.message); return; }
+      rec.lang = "en-IN";
+      rec.interimResults = true;
+      rec.continuous = false;
+      var base = subjectInput.value.trim();
+      rec.onstart = function(){ listening = true; micBtn.classList.add("on"); micBtn.title = "Listening… click to stop"; };
+      rec.onresult = function(ev){
+        var txt = "";
+        for(var i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+        subjectInput.value = (base ? base + " " : "") + txt.trim();
+      };
+      rec.onerror = function(ev){
+        listening = false; micBtn.classList.remove("on");
+        if(ev.error !== "no-speech" && ev.error !== "aborted") hintMsg("Voice error: " + ev.error);
+      };
+      rec.onend = function(){
+        listening = false; micBtn.classList.remove("on");
+        micBtn.title = "Voice prompt (speak your subject)";
+        maybeAttach(subjectInput.value);
+      };
+      rec.start();
+    };
+  }
 
   /* brand block bindings */
   function bindColor(id, varName){

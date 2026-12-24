@@ -490,7 +490,7 @@
     errBox.textContent = full; errBox.hidden = false;
     var esc = String(full).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
     stage.innerHTML = '<div class="empty" style="color:#b91c1c;max-width:560px;text-align:left">' + esc + '</div>';
-    if(window.console) console.error("[VectorForge]", full);
+    if(window.console) console.warn("[VectorForge]", full);
   }
 
   paint(); health(); fillProviders();

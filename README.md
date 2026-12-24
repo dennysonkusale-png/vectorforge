@@ -40,6 +40,10 @@ docs/
 
 All six read from one **brand block** (palette, typography, stroke weight, canvas) and one **output contract** (vector only, no raster, named layers, validated markup).
 
+## Long prompts
+
+Paste a long prompt into the **Subject** field and it is attached automatically as `prompt.txt` (shown as a chip with its char and line count). The server reads the subject from that file. Prompts over 300 characters, or containing a line break, attach this way.
+
 ## Quick start
 
 **Try the prototype** — open `prototype/index.html` in a browser. No server needed.

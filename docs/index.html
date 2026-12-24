@@ -96,6 +96,15 @@
   /* ---------- studio ---------- */
   .studio-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:14px 15px;border-bottom:1px solid var(--line)}
   .studio-bar .grow{flex:1;min-width:180px}
+  .attach{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .attach[hidden]{display:none}
+  .chip{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;
+    background:rgba(26,115,232,.08);border:1px solid rgba(26,115,232,.3);color:var(--p);
+    border-radius:999px;padding:5px 10px;max-width:100%}
+  .chip .meta{color:var(--dim)}
+  .chip .x{border:0;background:none;color:var(--dim);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
+  .chip .x:hover{color:var(--ink)}
+  .hint{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px}
   .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface-2)}
   .seg button{
     font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
@@ -215,6 +224,11 @@
         <div class="grow">
           <label class="lb">Subject</label>
           <input type="text" id="subject" value="cloud upload icon">
+          <div class="attach" id="attach" hidden>
+            <span class="chip"><b id="attachName">prompt.txt</b><span class="meta" id="attachMeta"></span>
+              <button class="x" id="attachDel" type="button" title="Remove file" aria-label="Remove file">×</button></span>
+          </div>
+          <div class="hint">Paste a long prompt — it is attached automatically as prompt.txt</div>
         </div>
         <div>
           <label class="lb">Output format</label>
@@ -394,6 +408,8 @@
   var formatSeg = document.getElementById("formatSeg");
   var stage = document.getElementById("stage");
   var subjectInput = document.getElementById("subject");
+  var promptFile = null;
+  var LONG_LIMIT = 300;
   var headerLine = document.getElementById("headerLine");
   var codeOut = document.getElementById("codeOut");
   var promptTxt = document.getElementById("promptTxt");
@@ -431,7 +447,7 @@
     Array.prototype.forEach.call(stage.querySelectorAll("svg.art"), function(s){
       s.classList.toggle("on", s.dataset.engine === id);
     });
-    subjectInput.value = current.subject;
+    if(!promptFile) subjectInput.value = current.subject;
     canvasNote.textContent = current.canvas;
     updateOutput();
   }
@@ -452,6 +468,37 @@
     codeOut.textContent = code;
     promptTxt.textContent = current.prompt;
   }
+
+  /* ---- long prompt -> prompt.txt attachment ---- */
+  function attachPrompt(text){
+    text=(text||"").replace(/\r\n/g,"\n").trim();
+    if(!text) return;
+    promptFile={name:"prompt.txt", content:text};
+    subjectInput.value="";
+    document.getElementById("attach").hidden=false;
+    document.getElementById("attachName").textContent=promptFile.name;
+    document.getElementById("attachMeta").textContent=" · "+text.length.toLocaleString()+" chars · "+text.split("\n").length+" lines";
+  }
+  function clearPrompt(){
+    promptFile=null;
+    document.getElementById("attach").hidden=true;
+    subjectInput.value=current.subject;
+  }
+  function maybeAttach(text){
+    if(!text) return false;
+    if(text.length>LONG_LIMIT || text.indexOf("\n")!==-1){ attachPrompt(text); return true; }
+    return false;
+  }
+  subjectInput.addEventListener("paste", function(ev){
+    var cd=ev.clipboardData||window.clipboardData;
+    var txt=cd ? cd.getData("text") : "";
+    if(txt && (txt.length>LONG_LIMIT || txt.indexOf("\n")!==-1)){
+      ev.preventDefault();
+      attachPrompt(txt);
+    }
+  });
+  subjectInput.addEventListener("input", function(){ maybeAttach(this.value); });
+  document.getElementById("attachDel").onclick=function(){ clearPrompt(); };
 
   /* brand block bindings */
   function bindColor(id, varName){

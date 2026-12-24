@@ -49,6 +49,16 @@
   .sw .k{font-family:var(--mono);font-size:9px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-top:4px;display:block;text-align:center}
   input[type=range]{width:100%;accent-color:var(--chrome)}
   .rowv{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--dim)}
+  .attach{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .attach[hidden]{display:none}
+  .chip{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;
+    background:rgba(26,115,232,.08);border:1px solid rgba(26,115,232,.3);color:var(--p);
+    border-radius:999px;padding:5px 10px;max-width:100%}
+  .chip b{font-weight:600}
+  .chip .meta{color:var(--dim)}
+  .chip .x{border:0;background:none;color:var(--dim);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
+  .chip .x:hover{color:var(--ink)}
+  .hint{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px}
   .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:14px 15px;border-bottom:1px solid var(--line)}
   .bar .grow{flex:1;min-width:170px}
   .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface-2)}
@@ -81,7 +91,7 @@
   <header>
     <div class="bm">
       <div class="glyph">VF</div>
-      <div><h1>VectorForge — Live</h1><div class="sub">model → SVG → pdf · eps · dxf</div></div>
+      <div><h1>VectorForge — Live</h1><div class="sub">model → SVG → pdf · eps · dxf · v1.1.0</div></div>
     </div>
     <span class="mode mock" id="modeBadge">checking…</span>
   </header>
@@ -114,7 +124,15 @@
 
     <div class="panel">
       <div class="bar">
-        <div class="grow"><label class="lb">Subject</label><input type="text" id="subject" value="cloud upload icon"></div>
+        <div class="grow">
+          <label class="lb">Subject</label>
+          <input type="text" id="subject" value="cloud upload icon">
+          <div class="attach" id="attach" hidden>
+            <span class="chip"><b id="attachName">prompt.txt</b><span class="meta" id="attachMeta"></span>
+              <button class="x" id="attachDel" type="button" title="Remove file" aria-label="Remove file">×</button></span>
+          </div>
+          <div class="hint">Paste a long prompt — it is attached automatically as prompt.txt</div>
+        </div>
         <div><label class="lb">Output</label><div class="seg" id="seg"></div></div>
         <button class="btn" id="gen"><span class="spin"></span><span id="genLabel">Generate</span></button>
       </div>
@@ -150,6 +168,8 @@
   ];
   var formats=["svg","pdf","eps","dxf"];
   var cur=engines[0], fmt="svg";
+  var promptFile=null;           // {name, content} when a long prompt is attached
+  var LONG_LIMIT=300;            // chars; pasted text longer than this becomes a .txt file
 
   var $=function(id){return document.getElementById(id)};
   var rail=$("rail"), seg=$("seg"), stage=$("stage");
@@ -172,9 +192,42 @@
   function paint(){
     Array.prototype.forEach.call(rail.children,function(c){c.setAttribute("aria-selected", c.dataset.id===cur.id)});
     Array.prototype.forEach.call(seg.children,function(c){c.setAttribute("aria-pressed", c.dataset.f===fmt)});
-    $("subject").value=cur.subject;
+    if(!promptFile) $("subject").value=cur.subject;
     $("canvasNote").textContent="canvas "+cur.canvas;
   }
+
+  /* ---- long prompt -> prompt.txt attachment ---- */
+  function attachPrompt(text){
+    text=(text||"").replace(/\r\n/g,"\n").trim();
+    if(!text) return;
+    promptFile={name:"prompt.txt", content:text};
+    $("subject").value="";
+    $("attach").hidden=false;
+    $("attachName").textContent=promptFile.name;
+    $("attachMeta").textContent=" · "+text.length.toLocaleString()+" chars · "+text.split("\n").length+" lines";
+  }
+  function clearPrompt(){
+    promptFile=null;
+    $("attach").hidden=true;
+    $("subject").value=cur.subject;
+  }
+  function maybeAttach(text){
+    if(!text) return false;
+    if(text.length>LONG_LIMIT || text.indexOf("\n")!==-1){ attachPrompt(text); return true; }
+    return false;
+  }
+  $("subject").addEventListener("paste", function(ev){
+    var cd=ev.clipboardData||window.clipboardData;
+    var txt=cd ? cd.getData("text") : "";
+    if(txt && (txt.length>LONG_LIMIT || txt.indexOf("\n")!==-1)){
+      ev.preventDefault();
+      attachPrompt(txt);
+    }
+  });
+  $("subject").addEventListener("input", function(){
+    if(maybeAttach(this.value)) return;
+  });
+  $("attachDel").onclick=function(){ clearPrompt(); };
 
   function brand(){
     return {palette:{primary:$("cP").value,secondary:$("cS").value,accent:$("cA").value}, stroke:Number($("stroke").value)};
@@ -200,9 +253,11 @@
     if(btn.classList.contains("loading")) return;
     btn.classList.add("loading"); $("genLabel").textContent="Generating…";
     errBox.hidden=true; dl.hidden=true;
+    var payload={engine:cur.id, subject:$("subject").value, format:fmt, brand:brand()};
+    if(promptFile) payload.subject_file={name:promptFile.name, content:promptFile.content};
     fetch("/api/generate",{
       method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({engine:cur.id, subject:$("subject").value, format:fmt, brand:brand()})
+      body:JSON.stringify(payload)
     }).then(function(r){return r.json().then(function(j){return {status:r.status, body:j}})})
     .then(function(res){
       var j=res.body;

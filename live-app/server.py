@@ -157,6 +157,14 @@ class Handler(BaseHTTPRequestHandler):
         if engine not in prompts.ROLES:
             engine = "icon"
         subject = str(data.get("subject", "")).strip() or "an abstract mark"
+        # A long prompt pasted in the UI arrives as an attached prompt.txt.
+        subject_file = data.get("subject_file") or {}
+        subject_file_name = ""
+        if isinstance(subject_file, dict):
+            sf_content = str(subject_file.get("content") or "").strip()
+            if sf_content:
+                subject = sf_content
+                subject_file_name = str(subject_file.get("name") or "prompt.txt")
         fmt = str(data.get("format", "svg")).lower().lstrip(".")
         if fmt not in convert.SUPPORTED:
             fmt = "svg"
@@ -189,6 +197,9 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             return self._json(500, {"ok": False, "error": "conversion failed: %s" % exc, "mode": mode})
 
+        if subject_file_name:
+            note += " · prompt from " + subject_file_name
+
         return self._json(200, {
             "ok": True,
             "mode": mode,
@@ -198,6 +209,7 @@ class Handler(BaseHTTPRequestHandler):
             "mimetype": convert.MIME.get(fmt, "application/octet-stream"),
             "header": header_line(engine, fmt, brand, mode),
             "note": note,
+            "subject_file": subject_file_name or None,
             "svg": svg,
             "bytes": len(file_bytes),
             "file_b64": base64.b64encode(file_bytes).decode("ascii"),

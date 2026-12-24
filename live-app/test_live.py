@@ -32,4 +32,15 @@ for eng in h["engines"]:
         ok += 1 if good else 0; fail += 0 if good else 1
 
 print(f"\n{ok} passed, {fail} failed")
+
+# long prompt attached as prompt.txt
+long_prompt = "A detailed icon prompt. " * 40
+j = post("/api/generate", {"engine":"icon", "subject":"", "format":"svg",
+                           "subject_file":{"name":"prompt.txt", "content":long_prompt}})
+ok2 = bool(j.get("ok")) and j.get("subject_file") == "prompt.txt" and "prompt from prompt.txt" in j.get("note","")
+print(("  ok   " if ok2 else "  FAIL ") + "prompt.txt attachment -> subject_file=%r" % j.get("subject_file"))
+if not ok2: fail += 1
+else: ok += 1
+
+print(f"{ok} passed, {fail} failed")
 srv.shutdown()

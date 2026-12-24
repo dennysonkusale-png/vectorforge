@@ -73,12 +73,17 @@ def call_model(messages, api_key, base_url, model):
         "messages": messages,
         "temperature": 0.4,
     }).encode("utf-8")
+    url = base_url.rstrip("/") + "/chat/completions"
     req = urlreq.Request(
-        base_url.rstrip("/") + "/chat/completions",
+        url,
         data=payload,
         headers={
             "Content-Type": "application/json",
+            "Accept": "application/json",
             "Authorization": "Bearer " + api_key,
+            # Some providers sit behind Cloudflare, which rejects Python's
+            # default urllib User-Agent with HTTP 403 (error code 1010).
+            "User-Agent": "VectorForge/1.5",
         },
         method="POST",
     )
@@ -87,13 +92,48 @@ def call_model(messages, api_key, base_url, model):
             body = json.loads(resp.read().decode("utf-8"))
     except urlerr.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:400]
-        raise RuntimeError("Model API error %s: %s" % (exc.code, detail)) from exc
+        raise RuntimeError("HTTP %s from %s (model %s): %s" % (exc.code, url, model, detail)) from exc
     except Exception as exc:
-        raise RuntimeError("Could not reach the model endpoint: %s" % exc) from exc
+        raise RuntimeError("Could not reach %s: %s" % (url, exc)) from exc
     try:
         return body["choices"][0]["message"]["content"]
     except Exception as exc:
         raise RuntimeError("Unexpected model response shape.") from exc
+
+
+
+def test_connection(api_key, base_url, model):
+    """Send one tiny chat request and report the exact outcome."""
+    payload = json.dumps({
+        "model": model,
+        "messages": [{"role": "user", "content": "Reply with the word OK."}],
+        "max_tokens": 8,
+        "temperature": 0,
+    }).encode("utf-8")
+    req = urlreq.Request(
+        base_url.rstrip("/") + "/chat/completions",
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": "Bearer " + api_key,
+            "User-Agent": "VectorForge/1.5",
+        },
+        method="POST",
+    )
+    try:
+        with urlreq.urlopen(req, timeout=30) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        try:
+            reply = body["choices"][0]["message"]["content"][:80]
+        except Exception:
+            reply = json.dumps(body)[:80]
+        return {"ok": True, "status": 200, "detail": "reply: " + str(reply)}
+    except urlerr.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:400]
+        return {"ok": False, "status": exc.code, "detail": detail}
+    except Exception as exc:
+        return {"ok": False, "status": 0, "detail": str(exc)}
 
 
 def header_line(engine, fmt, brand):
@@ -131,6 +171,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, "index.html missing", "text/plain")
         if self.path == "/api/providers":
             return self._json(200, providers.catalog())
+        if self.path == "/api/providers/full":
+            try:
+                return self._json(200, providers.full_catalog())
+            except Exception as exc:
+                return self._json(502, {"ok": False, "error": str(exc)})
         if self.path == "/api/health":
             return self._json(200, {
                 "ok": True,
@@ -143,13 +188,22 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(404, {"ok": False, "error": "not found"})
 
     def do_POST(self):
-        if self.path != "/api/generate":
+        if self.path not in ("/api/generate", "/api/test"):
             return self._json(404, {"ok": False, "error": "not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
             data = json.loads(self.rfile.read(length) or b"{}")
         except Exception:
             return self._json(400, {"ok": False, "error": "invalid JSON body"})
+
+        if self.path == "/api/test":
+            llm = data.get("llm") or {}
+            api_key = str(llm.get("api_key") or "").strip() or API_KEY
+            base_url = (str(llm.get("base_url") or "").strip() or BASE_URL).rstrip("/")
+            model = str(llm.get("model") or "").strip() or MODEL
+            if not api_key:
+                return self._json(400, {"ok": False, "error": "No API key entered."})
+            return self._json(200, test_connection(api_key, base_url, model))
 
         engine = str(data.get("engine", "icon")).lower()
         if engine not in prompts.ROLES:

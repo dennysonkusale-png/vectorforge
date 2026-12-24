@@ -142,6 +142,12 @@ try:
 except Exception as exc:
     check("bad endpoint surfaces an error", getattr(exc, "code", 0) == 502, "HTTP %s" % getattr(exc, "code", 0))
 
+# 6. /api/test reports the connection result
+t = post("/api/test", {"llm": LLM})
+check("/api/test ok with a working endpoint", bool(t.get("ok")) and t.get("status") == 200, str(t.get("detail"))[:40])
+bad_t = post("/api/test", {"llm": {"api_key": "k", "base_url": "http://127.0.0.1:1/v1", "model": "m"}})
+check("/api/test reports a bad endpoint", (not bad_t.get("ok")) and bad_t.get("status") == 0)
+
 print(f"\n{ok} passed, {fail} failed")
 srv.shutdown()
 stub.shutdown()

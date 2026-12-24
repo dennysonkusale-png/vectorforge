@@ -66,6 +66,12 @@ The **Model** panel has a provider picker: choose a provider and a model, and th
 
 Free tiers change weekly — check the provider's page before relying on one. The **Custom** entry takes any other OpenAI-compatible endpoint.
 
+Two buttons sit under the picker:
+- **Test connection** — sends one tiny request and shows the exact HTTP status and provider message (use this first when a provider fails).
+- **Load full catalog** — fetches the live free-llm.com catalog (80+ providers, needs network).
+
+Note: the app sends its own User-Agent (`VectorForge/1.5`); some providers behind Cloudflare reject Python's default urllib User-Agent with HTTP 403 (error code 1010).
+
 ## Quick start
 
 **Try the prototype** — open `prototype/index.html` in a browser. No server needed; it calls the model from the browser, so paste an API key in the Model panel (SVG output only).

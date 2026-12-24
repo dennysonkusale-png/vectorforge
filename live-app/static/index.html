@@ -63,6 +63,11 @@
     border:1px solid var(--line);border-radius:9px;padding:9px 10px}
   .keylink{display:inline-block;margin-top:7px;font-family:var(--mono);font-size:10.5px;color:var(--p);text-decoration:none}
   .keylink:hover{text-decoration:underline}
+  .rowbtns{display:flex;gap:6px;margin-top:8px}
+  .minibtn{flex:1;font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;
+    border:1px solid var(--line);background:var(--surface-2);color:var(--dim);border-radius:7px;padding:7px 6px;cursor:pointer}
+  .minibtn:hover{border-color:var(--p);color:var(--p)}
+  .minibtn[disabled]{opacity:.5;cursor:progress}
   .provnote{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px;line-height:1.5}
   .subject-row{display:flex;gap:8px;align-items:center}
   .subject-row input{flex:1;min-width:0}
@@ -104,7 +109,7 @@
   <header>
     <div class="bm">
       <div class="glyph">VF</div>
-      <div><h1>VectorForge — Live</h1><div class="sub">model → SVG → pdf · eps · dxf · v1.4.0</div></div>
+      <div><h1>VectorForge — Live</h1><div class="sub">model → SVG → pdf · eps · dxf · v1.5.0</div></div>
     </div>
     <span class="mode mock" id="modeBadge">checking…</span>
   </header>
@@ -141,6 +146,11 @@
             <select id="provider"></select>
             <a class="keylink" id="keyLink" href="#" target="_blank" rel="noopener">Get an API key ↗</a>
             <div class="provnote" id="provNote"></div>
+            <div class="rowbtns">
+              <button class="minibtn" id="testBtn" type="button">Test connection</button>
+              <button class="minibtn" id="fullBtn" type="button">Load full catalog</button>
+            </div>
+            <div class="provnote" id="testResult"></div>
           </div>
           <div class="field">
             <label class="lb">Model</label>
@@ -371,6 +381,43 @@
       var o = document.createElement("option"); o.value = ""; o.textContent = "— type a model id below —"; mp.appendChild(o);
     }
   }
+  var tb = $("testBtn");
+  if(tb) tb.onclick = function(){
+    var btn = this;
+    if(btn.disabled) return;
+    btn.disabled = true;
+    $("testResult").textContent = "testing…";
+    fetch("/api/test", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({llm:{api_key:$("apiKey").value.trim(), base_url:$("baseUrl").value.trim(), model:$("model").value.trim()}})})
+      .then(function(r){return r.json()})
+      .then(function(j){
+        if(j.ok) $("testResult").textContent = "✓ " + j.detail;
+        else $("testResult").textContent = "✗ " + (j.status ? ("HTTP "+j.status+" ") : "") + (j.detail || j.error || "");
+      })
+      .catch(function(e){ $("testResult").textContent = "✗ " + e.message; })
+      .finally(function(){ btn.disabled = false; });
+  };
+  var fb = $("fullBtn");
+  if(fb) fb.onclick = function(){
+    var btn = this;
+    if(btn.disabled) return;
+    btn.disabled = true;
+    $("testResult").textContent = "loading full catalog…";
+    fetch("/api/providers/full").then(function(r){return r.json()}).then(function(cat){
+      if(!cat.ok){ $("testResult").textContent = "✗ " + (cat.error || "failed"); return; }
+      var have = {}; PROVIDERS.forEach(function(p){ have[p.id] = true; });
+      (cat.providers || []).forEach(function(p){ if(!have[p.id]) PROVIDERS.push(p); });
+      var sel = $("provider"), curSel = sel.value;
+      sel.innerHTML = "";
+      PROVIDERS.forEach(function(p){
+        var o = document.createElement("option"); o.value = p.id; o.textContent = p.name; sel.appendChild(o);
+      });
+      sel.value = curSel;
+      $("testResult").textContent = "✓ loaded " + cat.count + " providers (" + (cat.catalog_date || "") + ")";
+    }).catch(function(e){ $("testResult").textContent = "✗ " + e.message; })
+    .finally(function(){ btn.disabled = false; });
+  };
+
   $("provider").onchange = function(){ applyProvider(this.value); };
   $("modelPick").onchange = function(){ if(this.value) $("model").value = this.value; };
 
@@ -419,7 +466,13 @@
   };
 
   function showError(msg){
-    errBox.textContent=msg; errBox.hidden=false;
+    var hint = "";
+    if(msg.indexOf("HTTP 401")>=0 || msg.indexOf("HTTP 403")>=0) hint = " — check the API key for this provider.";
+    else if(msg.indexOf("HTTP 404")>=0) hint = " — the model id or base URL looks wrong; press Test connection.";
+    else if(msg.indexOf("HTTP 429")>=0) hint = " — rate limit reached; wait or pick another provider.";
+    else if(msg.indexOf("HTTP 400")>=0) hint = " — the provider rejected the request; check the model id.";
+    else if(msg.indexOf("Failed to fetch")>=0) hint = " — network/CORS blocked; use the local live app.";
+    errBox.textContent = msg + hint; errBox.hidden = false;
     stage.innerHTML='<div class="empty">No output — see the message on the right.</div>';
   }
 

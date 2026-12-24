@@ -1,5 +1,9 @@
 """Free LLM provider catalog for VectorForge.
 
+Two lists:
+  PROVIDERS      curated, shipped with the app (works offline)
+  full_catalog()  fetched live from free-llm.com (needs network)
+
 Curated from the free-llm.com catalog (https://free-llm.com), snapshot
 2026-12-23. Every entry here is OpenAI-compatible, so it works with the
 `base_url + /chat/completions` call the app makes.
@@ -158,4 +162,63 @@ def catalog():
         "catalog_date": CATALOG_DATE,
         "source": "https://free-llm.com",
         "providers": PROVIDERS,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Full catalog, fetched live from free-llm.com (optional; needs network)
+# ---------------------------------------------------------------------------
+
+FULL_SOURCES = [
+    "https://free-llm.com/catalog.json",
+    "https://cdn.jsdelivr.net/gh/nejib1/Free-LLM@main/data/providers.json",
+]
+
+
+def _get_json(url, timeout=25):
+    import json as _json
+    from urllib import request as _req
+    r = _req.Request(url, headers={"User-Agent": "VectorForge/1.4"})
+    with _req.urlopen(r, timeout=timeout) as resp:
+        return _json.loads(resp.read().decode("utf-8"))
+
+
+def full_catalog():
+    """Fetch the live free-llm.com catalog and normalise it for the app."""
+    raw = None
+    last = None
+    for url in FULL_SOURCES:
+        try:
+            raw = _get_json(url)
+            break
+        except Exception as exc:  # try the next mirror
+            last = exc
+    if raw is None:
+        raise RuntimeError("Could not fetch the free-llm.com catalog: %s" % last)
+
+    out = []
+    for p in raw.get("providers", []):
+        if not p.get("openai_compatible"):
+            continue
+        base = (p.get("openai_base_url") or p.get("base_url") or "").strip()
+        if not base:
+            continue
+        models = [m.get("id") for m in p.get("models", []) if m.get("kind") == "chat" and m.get("id")]
+        out.append({
+            "id": p.get("slug") or p.get("name", "").lower().replace(" ", "-"),
+            "name": p.get("name") or p.get("slug") or "provider",
+            "base_url": base,
+            "key_url": p.get("key_help_url") or p.get("url") or "",
+            "key_help": p.get("url") or "",
+            "models": models,
+            "limits": p.get("rate_limit") or p.get("daily_limit") or "",
+            "signup": ", ".join(p.get("needs") or []) or p.get("signup_requirement") or "",
+            "note": (p.get("free_tier") or "") + (" · " + (p.get("category") or "")),
+        })
+    out.sort(key=lambda x: (x["name"] or "").lower())
+    return {
+        "ok": True,
+        "count": len(out),
+        "catalog_date": raw.get("generated_at") or raw.get("updated_at") or "",
+        "providers": out,
     }

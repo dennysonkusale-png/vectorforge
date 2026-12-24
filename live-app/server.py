@@ -24,6 +24,7 @@ from urllib import error as urlerr
 
 import prompts
 import convert
+import providers
 
 HOST = os.environ.get("VF_HOST", "127.0.0.1")
 PORT = int(os.environ.get("VF_PORT", "8000"))
@@ -128,6 +129,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, fh.read(), "text/html; charset=utf-8")
             except OSError:
                 return self._send(500, "index.html missing", "text/plain")
+        if self.path == "/api/providers":
+            return self._json(200, providers.catalog())
         if self.path == "/api/health":
             return self._json(200, {
                 "ok": True,

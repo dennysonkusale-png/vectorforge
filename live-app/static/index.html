@@ -59,6 +59,11 @@
   .chip .x{border:0;background:none;color:var(--dim);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
   .chip .x:hover{color:var(--ink)}
   .hint{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px}
+  select{width:100%;font-family:var(--font);font-size:13px;color:var(--ink);background:var(--surface-2);
+    border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+  .keylink{display:inline-block;margin-top:7px;font-family:var(--mono);font-size:10.5px;color:var(--p);text-decoration:none}
+  .keylink:hover{text-decoration:underline}
+  .provnote{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px;line-height:1.5}
   .subject-row{display:flex;gap:8px;align-items:center}
   .subject-row input{flex:1;min-width:0}
   .mic{flex:none;width:38px;height:38px;border:1px solid var(--line);background:var(--surface-2);
@@ -99,7 +104,7 @@
   <header>
     <div class="bm">
       <div class="glyph">VF</div>
-      <div><h1>VectorForge — Live</h1><div class="sub">model → SVG → pdf · eps · dxf · v1.3.0</div></div>
+      <div><h1>VectorForge — Live</h1><div class="sub">model → SVG → pdf · eps · dxf · v1.4.0</div></div>
     </div>
     <span class="mode mock" id="modeBadge">checking…</span>
   </header>
@@ -132,18 +137,28 @@
         <div class="ph"><span class="dot"></span>Model</div>
         <div class="pb">
           <div class="field">
+            <label class="lb">Provider (free tiers)</label>
+            <select id="provider"></select>
+            <a class="keylink" id="keyLink" href="#" target="_blank" rel="noopener">Get an API key ↗</a>
+            <div class="provnote" id="provNote"></div>
+          </div>
+          <div class="field">
+            <label class="lb">Model</label>
+            <select id="modelPick"></select>
+          </div>
+          <div class="field">
             <label class="lb">API key</label>
-            <input type="password" id="apiKey" placeholder="sk-… (kept in this browser only)" autocomplete="off">
+            <input type="password" id="apiKey" placeholder="paste your key (kept in this browser only)" autocomplete="off">
           </div>
           <div class="field">
             <label class="lb">Base URL</label>
             <input type="text" id="baseUrl" value="https://api.openai.com/v1" autocomplete="off">
           </div>
           <div class="field">
-            <label class="lb">Model</label>
+            <label class="lb">Model id</label>
             <input type="text" id="model" value="gpt-4o-mini" autocomplete="off">
           </div>
-          <div class="hint">Any OpenAI-compatible endpoint works. The key stays in this browser.</div>
+          <div class="hint">Pick a provider and model, paste your key, then Generate. Any OpenAI-compatible endpoint works.</div>
         </div>
       </div>
     </div>
@@ -319,6 +334,46 @@
   $("baseUrl").oninput = function(){ try{ localStorage.setItem(LS.base, this.value); }catch(e){} };
   $("model").oninput = function(){ try{ localStorage.setItem(LS.model, this.value); }catch(e){} badge(); };
 
+  /* ---- free provider catalog ---- */
+  var PROVIDERS = [];
+  function fillProviders(){
+    fetch("/api/providers").then(function(r){return r.json()}).then(function(cat){
+      PROVIDERS = cat.providers || [];
+      var sel = $("provider");
+      sel.innerHTML = "";
+      PROVIDERS.forEach(function(p){
+        var o = document.createElement("option");
+        o.value = p.id; o.textContent = p.name;
+        sel.appendChild(o);
+      });
+      var saved = "";
+      try { saved = localStorage.getItem("vf_provider") || ""; } catch(e) {}
+      if(saved && PROVIDERS.some(function(p){return p.id===saved;})) sel.value = saved;
+      applyProvider(sel.value);
+    }).catch(function(){});
+  }
+  function applyProvider(id){
+    var p = PROVIDERS.filter(function(x){return x.id===id;})[0];
+    if(!p) return;
+    try { localStorage.setItem("vf_provider", p.id); } catch(e) {}
+    var kl = $("keyLink");
+    if(p.key_url){ kl.href = p.key_url; kl.hidden = false; } else { kl.hidden = true; }
+    $("provNote").textContent = [p.limits, p.signup, p.note].filter(Boolean).join(" · ");
+    if(p.base_url) $("baseUrl").value = p.base_url;
+    var mp = $("modelPick");
+    mp.innerHTML = "";
+    if(p.models && p.models.length){
+      p.models.forEach(function(m){
+        var o = document.createElement("option"); o.value = m; o.textContent = m; mp.appendChild(o);
+      });
+      $("model").value = p.models[0];
+    } else {
+      var o = document.createElement("option"); o.value = ""; o.textContent = "— type a model id below —"; mp.appendChild(o);
+    }
+  }
+  $("provider").onchange = function(){ applyProvider(this.value); };
+  $("modelPick").onchange = function(){ if(this.value) $("model").value = this.value; };
+
   function hasKey(){ return $("apiKey").value.trim().length > 0; }
   function badge(){
     var m=$("modeBadge");
@@ -368,7 +423,7 @@
     stage.innerHTML='<div class="empty">No output — see the message on the right.</div>';
   }
 
-  paint(); health();
+  paint(); health(); fillProviders();
 })();
 </script>
 </body>

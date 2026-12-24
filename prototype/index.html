@@ -59,6 +59,11 @@
   .chip .x{border:0;background:none;color:var(--dim);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
   .chip .x:hover{color:var(--ink)}
   .hint{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px}
+  select{width:100%;font-family:var(--font);font-size:13px;color:var(--ink);background:var(--surface-2);
+    border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+  .keylink{display:inline-block;margin-top:7px;font-family:var(--mono);font-size:10.5px;color:var(--p);text-decoration:none}
+  .keylink:hover{text-decoration:underline}
+  .provnote{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px;line-height:1.5}
   .subject-row{display:flex;gap:8px;align-items:center}
   .subject-row input{flex:1;min-width:0}
   .mic{flex:none;width:38px;height:38px;border:1px solid var(--line);background:var(--surface-2);
@@ -99,7 +104,7 @@
   <header>
     <div class="bm">
       <div class="glyph">VF</div>
-      <div><h1>VectorForge — Studio</h1><div class="sub">model → SVG · v1.3.0</div></div>
+      <div><h1>VectorForge — Studio</h1><div class="sub">model → SVG · v1.4.0</div></div>
     </div>
     <span class="mode mock" id="modeBadge">checking…</span>
   </header>
@@ -132,18 +137,28 @@
         <div class="ph"><span class="dot"></span>Model</div>
         <div class="pb">
           <div class="field">
+            <label class="lb">Provider (free tiers)</label>
+            <select id="provider"></select>
+            <a class="keylink" id="keyLink" href="#" target="_blank" rel="noopener">Get an API key ↗</a>
+            <div class="provnote" id="provNote"></div>
+          </div>
+          <div class="field">
+            <label class="lb">Model</label>
+            <select id="modelPick"></select>
+          </div>
+          <div class="field">
             <label class="lb">API key</label>
-            <input type="password" id="apiKey" placeholder="sk-… (kept in this browser only)" autocomplete="off">
+            <input type="password" id="apiKey" placeholder="paste your key (kept in this browser only)" autocomplete="off">
           </div>
           <div class="field">
             <label class="lb">Base URL</label>
             <input type="text" id="baseUrl" value="https://api.openai.com/v1" autocomplete="off">
           </div>
           <div class="field">
-            <label class="lb">Model</label>
+            <label class="lb">Model id</label>
             <input type="text" id="model" value="gpt-4o-mini" autocomplete="off">
           </div>
-          <div class="hint">Any OpenAI-compatible endpoint works. The key stays in this browser.</div>
+          <div class="hint">Pick a provider and model, paste your key, then Generate. Any OpenAI-compatible endpoint works.</div>
         </div>
       </div>
     </div>
@@ -321,6 +336,47 @@
   $("baseUrl").oninput = function(){ try{ localStorage.setItem(LS.base, this.value); }catch(e){} };
   $("model").oninput = function(){ try{ localStorage.setItem(LS.model, this.value); }catch(e){} badge(); };
 
+  /* ---- free provider catalog ---- */
+  var PROVIDERS_DATA = [{"id": "google-ai-studio", "name": "Google AI Studio (Gemini)", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "key_url": "https://aistudio.google.com/app/apikey", "key_help": "https://free-llm.com/provider/google-ai-studio", "models": ["gemini-3.8-flash", "gemini-3-flash-preview", "gemma-4-26b-a4b-it", "gemma-4-31b-it"], "limits": "Varies by model \u2014 per-model limits are shown in AI Studio", "signup": "free account \u00b7 no card", "note": "Free-tier prompts may be used to improve Google's products."}, {"id": "groq", "name": "Groq", "base_url": "https://api.groq.com/openai/v1", "key_url": "https://console.groq.com/keys", "key_help": "https://free-llm.com/provider/groq-cloud", "models": ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"], "limits": "10 req/min \u00b7 100 req/day \u00b7 200K tokens/day", "signup": "free account \u00b7 phone verification", "note": "Very fast (LPU hardware). Good default for icons."}, {"id": "openrouter", "name": "OpenRouter (free models)", "base_url": "https://openrouter.ai/api/v1", "key_url": "https://openrouter.ai/keys", "key_help": "https://free-llm.com/provider/openrouter", "models": [], "limits": "20 req/min \u00b7 50 req/day (1,000/day after $10 credit)", "signup": "free account \u00b7 no card", "note": "Model ids ending in :free cost nothing \u2014 browse openrouter.ai/models and type the id."}, {"id": "cohere", "name": "Cohere (trial key)", "base_url": "https://api.cohere.ai/compatibility/v1", "key_url": "https://dashboard.cohere.com/api-keys", "key_help": "https://free-llm.com/provider/cohere", "models": ["command-a-03-2025", "command-a-vision-07-2025", "north-mini-code-1.0"], "limits": "20 req/min \u00b7 1,000 calls/month", "signup": "free account \u00b7 no card", "note": "Trial key is for testing and non-commercial use."}, {"id": "cloudflare-workers-ai", "name": "Cloudflare Workers AI", "base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1", "key_url": "https://dash.cloudflare.com/profile/api-tokens", "key_help": "https://free-llm.com/provider/cloudflare-workers-ai", "models": ["@cf/utter-project/eurollm-9b-it", "@cf/swiss-ai/apertus-v1.5-8b", "@cf/ibm-granite/granite-4.0-h-micro"], "limits": "10,000 neurons/day", "signup": "free account \u00b7 no card", "note": "Replace {account_id} in the Base URL with your Cloudflare account ID."}, {"id": "kilo-gateway", "name": "Kilo AI Gateway", "base_url": "https://ai-gateway.kilo.ai/api/v1", "key_url": "https://ai-gateway.kilo.ai", "key_help": "https://free-llm.com/provider/kilo-gateway", "models": ["nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free"], "limits": "200 req/hour per IP", "signup": "free account or anonymous", "note": "Anonymous use is allowed on the free models."}, {"id": "pollinations", "name": "Pollinations.ai", "base_url": "https://gen.pollinations.ai/v1", "key_url": "https://free-llm.com/provider/pollinations-ai", "key_help": "https://free-llm.com/provider/pollinations-ai", "models": ["openai/gpt-oss-20b", "mistralai/mistral-large-3", "moonshotai/kimi-k2.6", "z-ai/glm-5.3-flash"], "limits": "Free usage paid from Quest Pollen earned in the dashboard", "signup": "free account \u00b7 no card", "note": "API key is required now; anonymous access was removed."}, {"id": "vaaya", "name": "Vaaya", "base_url": "https://vaaya.ai/api/llm/v1", "key_url": "https://free-llm.com/provider/vaaya", "key_help": "https://free-llm.com/provider/vaaya", "models": ["vaaya/free", "openai/gpt-oss-120b:free", "google/gemma-4-26b-a4b-it:free", "openai/gpt-oss-20b:free"], "limits": "30 req/min \u00b7 200K tokens/day", "signup": "free account \u00b7 no card", "note": "Token budget is shared across the free models."}, {"id": "ai-horde", "name": "AI Horde (OpenAI-compatible front)", "base_url": "https://oai.aihorde.net/v1", "key_url": "https://aihorde.net/register", "key_help": "https://free-llm.com/provider/ai-horde", "models": ["koboldcpp/Llama-3.2-1B-Instruct", "koboldcpp/L3-8B-Stheno-v3.2"], "limits": "Queue-based \u00b7 no fixed cap", "signup": "no signup needed", "note": "Volunteer capacity \u2014 slow, but no key required."}, {"id": "aihubmix", "name": "AIHubMix (free models)", "base_url": "https://aihubmix.com/v1", "key_url": "https://free-llm.com/provider/aihubmix", "key_help": "https://free-llm.com/provider/aihubmix", "models": [], "limits": "5 req/min \u00b7 100 req/day \u00b7 1M tokens/day", "signup": "free account \u00b7 no card", "note": "Free routes are the ones ending in -free; type the model id."}, {"id": "aethercomputee", "name": "AetherComputee", "base_url": "https://api.aethercomputee.com/v1", "key_url": "https://free-llm.com/provider/aethercomputee", "key_help": "https://free-llm.com/provider/aethercomputee", "models": ["deepseek-v4.1-flash", "glm-5.3-flash", "mimo-2.6-flash", "glm-5.4"], "limits": "5 req/min \u00b7 5M tokens/day", "signup": "free account \u00b7 no card", "note": "Daily token allowance is claimed manually in the console."}, {"id": "custom", "name": "Custom (any OpenAI-compatible endpoint)", "base_url": "", "key_url": "", "key_help": "", "models": [], "limits": "", "signup": "", "note": "Type your own Base URL and Model below."}];
+  var PROVIDERS = [];
+  function fillProviders(){
+    (function(cat){
+      PROVIDERS = cat.providers || [];
+      var sel = $("provider");
+      sel.innerHTML = "";
+      PROVIDERS.forEach(function(p){
+        var o = document.createElement("option");
+        o.value = p.id; o.textContent = p.name;
+        sel.appendChild(o);
+      });
+      var saved = "";
+      try { saved = localStorage.getItem("vf_provider") || ""; } catch(e) {}
+      if(saved && PROVIDERS.some(function(p){return p.id===saved;})) sel.value = saved;
+      applyProvider(sel.value);
+    })({providers: PROVIDERS_DATA});
+  }
+  function applyProvider(id){
+    var p = PROVIDERS.filter(function(x){return x.id===id;})[0];
+    if(!p) return;
+    try { localStorage.setItem("vf_provider", p.id); } catch(e) {}
+    var kl = $("keyLink");
+    if(p.key_url){ kl.href = p.key_url; kl.hidden = false; } else { kl.hidden = true; }
+    $("provNote").textContent = [p.limits, p.signup, p.note].filter(Boolean).join(" · ");
+    if(p.base_url) $("baseUrl").value = p.base_url;
+    var mp = $("modelPick");
+    mp.innerHTML = "";
+    if(p.models && p.models.length){
+      p.models.forEach(function(m){
+        var o = document.createElement("option"); o.value = m; o.textContent = m; mp.appendChild(o);
+      });
+      $("model").value = p.models[0];
+    } else {
+      var o = document.createElement("option"); o.value = ""; o.textContent = "— type a model id below —"; mp.appendChild(o);
+    }
+  }
+  $("provider").onchange = function(){ applyProvider(this.value); };
+  $("modelPick").onchange = function(){ if(this.value) $("model").value = this.value; };
+
   function hasKey(){ return $("apiKey").value.trim().length > 0; }
   function badge(){
     var m=$("modeBadge");
@@ -379,7 +435,7 @@
     stage.innerHTML='<div class="empty">No output — see the message on the right.</div>';
   }
 
-  paint(); health();
+  paint(); health(); fillProviders();
 })();
 </script>
 </body>

@@ -46,6 +46,26 @@ Paste a long prompt into the **Subject** field and it is attached automatically 
 
 The mic button next to **Subject** uses the browser's Web Speech API (Chrome, Edge, Safari) to dictate your prompt. A short phrase fills the field; a long spoken prompt is attached as `prompt.txt` just like a long paste. The button is hidden where the browser has no speech support (e.g. Firefox).
 
+## Free providers
+
+The **Model** panel has a provider picker: choose a provider and a model, and the Base URL fills itself in. The catalog is curated from [free-llm.com](https://free-llm.com) (snapshot 2026-12-23) and ships in `live-app/providers.py`:
+
+| Provider | Free tier | Get a key |
+|---|---|---|
+| Google AI Studio (Gemini) | varies by model | https://aistudio.google.com/app/apikey |
+| Groq | 10 req/min · 100 req/day | https://console.groq.com/keys |
+| OpenRouter | 20 req/min · 50 req/day | https://openrouter.ai/keys |
+| Cohere (trial) | 20 req/min · 1,000/month | https://dashboard.cohere.com/api-keys |
+| Cloudflare Workers AI | 10,000 neurons/day | https://dash.cloudflare.com/profile/api-tokens |
+| Kilo AI Gateway | 200 req/hour | https://ai-gateway.kilo.ai |
+| Pollinations.ai | Quest Pollen | https://free-llm.com/provider/pollinations-ai |
+| Vaaya | 30 req/min · 200K tokens/day | https://free-llm.com/provider/vaaya |
+| AI Horde | queue-based, no signup | https://aihorde.net/register |
+| AIHubMix | 5 req/min · 100 req/day | https://free-llm.com/provider/aihubmix |
+| AetherComputee | 5 req/min · 5M tokens/day | https://free-llm.com/provider/aethercomputee |
+
+Free tiers change weekly — check the provider's page before relying on one. The **Custom** entry takes any other OpenAI-compatible endpoint.
+
 ## Quick start
 
 **Try the prototype** — open `prototype/index.html` in a browser. No server needed; it calls the model from the browser, so paste an API key in the Model panel (SVG output only).

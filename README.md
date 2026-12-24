@@ -63,6 +63,15 @@ python3 server.py
 
 The key is read from the environment only — never written to disk, never logged.
 
+## Make shortcuts
+
+```bash
+make install    # install live-app deps
+make run        # start the live app
+make test       # 24 engine x format checks
+make prototype  # open the static prototype
+```
+
 **Test it**:
 
 ```bash

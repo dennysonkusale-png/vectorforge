@@ -17,10 +17,9 @@ prototype/
 live-app/
   server.py                 local server: prompt → model → SVG → converted file
   prompts.py                the six engine system prompts
-  mockart.py                canned SVG for mock mode (no key needed)
   convert.py                SVG → PDF / EPS / PNG / DXF
   static/index.html         the studio UI
-  test_live.py              24 engine × format end-to-end checks
+  test_live.py              end-to-end checks (stub model + all formats)
   examples/                 a sample map in all four formats
   README.md                 app-specific docs
 docs/
@@ -50,7 +49,7 @@ The mic button next to **Subject** uses the browser's Web Speech API (Chrome, Ed
 
 ## Quick start
 
-**Try the prototype** — open `prototype/index.html` in a browser. No server needed.
+**Try the prototype** — open `prototype/index.html` in a browser. No server needed; it calls the model from the browser, so paste an API key in the Model panel (SVG output only).
 
 **Run the live app**:
 
@@ -60,7 +59,7 @@ cd live-app
 # open http://127.0.0.1:8000
 ```
 
-It starts in **mock mode** with no key: the full request → convert → download loop works, artwork is a canned sample. To use a real model:
+**Add your API key** in the **Model** panel on the left (it is kept in your browser's localStorage), or set it in the environment:
 
 ```bash
 export LLM_API_KEY=...                        # your key
@@ -69,14 +68,14 @@ export LLM_MODEL=gpt-4o-mini
 python3 server.py
 ```
 
-The key is read from the environment only — never written to disk, never logged.
+With a key the app calls the model for real: your prompt goes in, a fresh SVG comes back, and it is converted to your chosen format. With no key, Generate refuses with a clear message — there is no canned artwork.
 
 ## Make shortcuts
 
 ```bash
 make install    # install live-app deps
 make run        # start the live app
-make test       # 24 engine x format checks
+make test       # end-to-end checks
 make prototype  # open the static prototype
 ```
 

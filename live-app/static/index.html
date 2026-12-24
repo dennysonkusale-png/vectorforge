@@ -42,8 +42,8 @@
   .eng[aria-selected="true"] .n{color:var(--p)}
   .field{margin-bottom:14px}.field:last-child{margin-bottom:0}
   .lb{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:7px}
-  input[type=text]{width:100%;font-family:var(--font);font-size:13.5px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:10px 11px}
-  input[type=text]:focus{outline:2px solid rgba(26,115,232,.35);border-color:var(--p)}
+  input[type=text],input[type=password]{width:100%;font-family:var(--font);font-size:13.5px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:10px 11px}
+  input[type=text]:focus,input[type=password]:focus{outline:2px solid rgba(26,115,232,.35);border-color:var(--p)}
   .swatches{display:flex;gap:9px}.sw{flex:1}
   .sw input[type=color]{width:100%;height:34px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer;padding:2px}
   .sw .k{font-family:var(--mono);font-size:9px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-top:4px;display:block;text-align:center}
@@ -99,7 +99,7 @@
   <header>
     <div class="bm">
       <div class="glyph">VF</div>
-      <div><h1>VectorForge — Live</h1><div class="sub">model → SVG → pdf · eps · dxf · v1.2.0</div></div>
+      <div><h1>VectorForge — Live</h1><div class="sub">model → SVG → pdf · eps · dxf · v1.3.0</div></div>
     </div>
     <span class="mode mock" id="modeBadge">checking…</span>
   </header>
@@ -126,6 +126,24 @@
             <input type="range" id="stroke" min="3" max="18" value="9">
             <div class="rowv"><span>3</span><span id="sv">9 units</span><span>18</span></div>
           </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="ph"><span class="dot"></span>Model</div>
+        <div class="pb">
+          <div class="field">
+            <label class="lb">API key</label>
+            <input type="password" id="apiKey" placeholder="sk-… (kept in this browser only)" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="lb">Base URL</label>
+            <input type="text" id="baseUrl" value="https://api.openai.com/v1" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="lb">Model</label>
+            <input type="text" id="model" value="gpt-4o-mini" autocomplete="off">
+          </div>
+          <div class="hint">Any OpenAI-compatible endpoint works. The key stays in this browser.</div>
         </div>
       </div>
     </div>
@@ -290,11 +308,27 @@
     $(id).oninput=function(){ document.documentElement.style.setProperty(["--p","--s","--a"][i], this.value); };
   });
 
+  /* ---- model settings (kept in this browser) ---- */
+  var LS = {key:"vf_api_key", base:"vf_base_url", model:"vf_model"};
+  try {
+    if(localStorage.getItem(LS.key)) $("apiKey").value = localStorage.getItem(LS.key);
+    if(localStorage.getItem(LS.base)) $("baseUrl").value = localStorage.getItem(LS.base);
+    if(localStorage.getItem(LS.model)) $("model").value = localStorage.getItem(LS.model);
+  } catch(e) {}
+  $("apiKey").oninput = function(){ try{ localStorage.setItem(LS.key, this.value); }catch(e){} badge(); };
+  $("baseUrl").oninput = function(){ try{ localStorage.setItem(LS.base, this.value); }catch(e){} };
+  $("model").oninput = function(){ try{ localStorage.setItem(LS.model, this.value); }catch(e){} badge(); };
+
+  function hasKey(){ return $("apiKey").value.trim().length > 0; }
+  function badge(){
+    var m=$("modeBadge");
+    if(hasKey()){ m.textContent="live · "+($("model").value||"model"); m.className="mode live"; }
+    else { m.textContent="no API key"; m.className="mode mock"; }
+  }
   function health(){
     fetch("/api/health").then(function(r){return r.json()}).then(function(h){
-      var m=$("modeBadge");
-      m.textContent = h.mode==="live" ? ("live · "+h.model) : "mock mode · no key";
-      m.className = "mode "+(h.mode==="live"?"live":"mock");
+      if(!hasKey() && h.has_key){ $("baseUrl").value=h.base_url; $("model").value=h.model; }
+      badge();
     }).catch(function(){
       $("modeBadge").textContent="offline";
     });
@@ -305,7 +339,9 @@
     if(btn.classList.contains("loading")) return;
     btn.classList.add("loading"); $("genLabel").textContent="Generating…";
     errBox.hidden=true; dl.hidden=true;
-    var payload={engine:cur.id, subject:$("subject").value, format:fmt, brand:brand()};
+    if(!hasKey()){ showError("No API key. Paste one in the Model panel on the left."); return; }
+    var payload={engine:cur.id, subject:$("subject").value, format:fmt, brand:brand(),
+      llm:{api_key:$("apiKey").value.trim(), base_url:$("baseUrl").value.trim(), model:$("model").value.trim()}};
     if(promptFile) payload.subject_file={name:promptFile.name, content:promptFile.content};
     fetch("/api/generate",{
       method:"POST", headers:{"Content-Type":"application/json"},

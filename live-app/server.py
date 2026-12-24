@@ -1,17 +1,16 @@
 """VectorForge live app — local server.
 
 Zero third-party web framework: stdlib http.server + urllib only.
-The model key is read from the environment and is NEVER hardcoded.
+The model key is read from the request (the UI's API-key field) or, if absent,
+from the environment. It is NEVER hardcoded and never logged.
 
-  Run in mock mode (no key needed):
+  Start it:
       python3 server.py
-  Run against a real model (OpenAI-compatible endpoint):
-      export LLM_API_KEY=...            # your key
+  Then open http://127.0.0.1:8000 and paste an API key in the UI.
+  Or set one in the environment:
+      export LLM_API_KEY=...
       export LLM_BASE_URL=https://api.openai.com/v1
       export LLM_MODEL=gpt-4o-mini
-      python3 server.py
-
-Then open http://127.0.0.1:8000
 """
 
 import base64
@@ -25,7 +24,6 @@ from urllib import error as urlerr
 
 import prompts
 import convert
-import mockart
 
 HOST = os.environ.get("VF_HOST", "127.0.0.1")
 PORT = int(os.environ.get("VF_PORT", "8000"))
@@ -33,7 +31,6 @@ API_KEY = os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY") or "
 BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
 MODEL = os.environ.get("LLM_MODEL", "gpt-4o-mini")
 TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "120"))
-MOCK = not API_KEY
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 ENGINE_CANVAS = {
@@ -43,14 +40,6 @@ ENGINE_CANVAS = {
     "map": "1920 x 1080",
     "chart": "1200 x 800",
     "ui": "390 x 844",
-}
-ENGINE_FILE = {
-    "icon": "icon-cloud-upload",
-    "logo": "logo-nova-studio",
-    "diagram": "diagram-validation-flow",
-    "map": "map-city-centre",
-    "chart": "chart-monthly-volume",
-    "ui": "ui-dashboard-mobile",
 }
 
 SVG_FENCE = re.compile(r"```(?:svg|xml)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
@@ -69,19 +58,26 @@ def extract_svg(text):
     return m2.group(0)
 
 
-def call_model(messages):
+def slugify(text, n=28):
+    """Filename-safe slug from the prompt."""
+    s = re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-")
+    s = s[:n].rstrip("-")
+    return s or "vectorforge"
+
+
+def call_model(messages, api_key, base_url, model):
     """Call an OpenAI-compatible chat-completions endpoint."""
     payload = json.dumps({
-        "model": MODEL,
+        "model": model,
         "messages": messages,
         "temperature": 0.4,
     }).encode("utf-8")
     req = urlreq.Request(
-        BASE_URL + "/chat/completions",
+        base_url.rstrip("/") + "/chat/completions",
         data=payload,
         headers={
             "Content-Type": "application/json",
-            "Authorization": "Bearer " + API_KEY,
+            "Authorization": "Bearer " + api_key,
         },
         method="POST",
     )
@@ -99,17 +95,15 @@ def call_model(messages):
         raise RuntimeError("Unexpected model response shape.") from exc
 
 
-def header_line(engine, fmt, brand, mode):
-    pal = (brand or {}).get("palette", {}) or {}
+def header_line(engine, fmt, brand):
     parts = ["engine: " + engine, "format: ." + fmt]
     if engine in ("diagram", "map", "chart", "ui"):
         parts.append("output: see file")
-    parts.append("mode: " + mode)
     return " · ".join(parts)
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "VectorForge/1.0"
+    server_version = "VectorForge/1.2"
 
     def log_message(self, *args):
         pass  # keep the console quiet
@@ -137,8 +131,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/health":
             return self._json(200, {
                 "ok": True,
-                "mode": "mock" if MOCK else "live",
-                "model": MODEL if not MOCK else None,
+                "has_key": bool(API_KEY),
+                "model": MODEL,
+                "base_url": BASE_URL,
                 "formats": convert.SUPPORTED,
                 "engines": list(prompts.ROLES.keys()),
             })
@@ -171,21 +166,27 @@ class Handler(BaseHTTPRequestHandler):
         brand = data.get("brand") or {}
         brand.setdefault("canvas", ENGINE_CANVAS.get(engine, "1000 x 1000"))
 
-        mode = "mock" if MOCK else "live"
+        # Model settings: request (UI key field) overrides the environment.
+        llm = data.get("llm") or {}
+        api_key = str(llm.get("api_key") or "").strip() or API_KEY
+        base_url = (str(llm.get("base_url") or "").strip() or BASE_URL).rstrip("/")
+        model = str(llm.get("model") or "").strip() or MODEL
+        if not api_key:
+            return self._json(400, {
+                "ok": False,
+                "error": "No API key configured. Paste one in the API key field, or set LLM_API_KEY.",
+            })
+
         try:
-            if MOCK:
-                svg = mockart.build(engine, brand)
-                note = "mock artwork (no API key set) — set LLM_API_KEY for a real model call"
-            else:
-                messages = prompts.build_messages(engine, subject, fmt, brand)
-                raw = call_model(messages)
-                svg = extract_svg(raw)
-                note = "generated by " + MODEL
+            messages = prompts.build_messages(engine, subject, fmt, brand)
+            raw = call_model(messages, api_key, base_url, model)
+            svg = extract_svg(raw)
+            note = "generated by " + model
         except Exception as exc:
-            return self._json(502, {"ok": False, "error": str(exc), "mode": mode})
+            return self._json(502, {"ok": False, "error": str(exc)})
 
         svg_bytes = svg.encode("utf-8")
-        filename = ENGINE_FILE.get(engine, "vectorforge") + "." + fmt
+        filename = engine + "-" + slugify(subject) + "." + fmt
         try:
             tmpdir = tempfile.mkdtemp(prefix="vf_")
             out_path = os.path.join(tmpdir, filename)
@@ -193,22 +194,22 @@ class Handler(BaseHTTPRequestHandler):
             with open(out_path, "rb") as fh:
                 file_bytes = fh.read()
         except convert.ConvertError as exc:
-            return self._json(422, {"ok": False, "error": str(exc), "mode": mode})
+            return self._json(422, {"ok": False, "error": str(exc)})
         except Exception as exc:
-            return self._json(500, {"ok": False, "error": "conversion failed: %s" % exc, "mode": mode})
+            return self._json(500, {"ok": False, "error": "conversion failed: %s" % exc})
 
         if subject_file_name:
             note += " · prompt from " + subject_file_name
 
         return self._json(200, {
             "ok": True,
-            "mode": mode,
             "engine": engine,
             "format": fmt,
             "filename": filename,
             "mimetype": convert.MIME.get(fmt, "application/octet-stream"),
-            "header": header_line(engine, fmt, brand, mode),
+            "header": header_line(engine, fmt, brand),
             "note": note,
+            "model": model,
             "subject_file": subject_file_name or None,
             "svg": svg,
             "bytes": len(file_bytes),
@@ -217,10 +218,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    if MOCK:
-        print("VectorForge: MOCK mode (no LLM_API_KEY). Full loop works; artwork is canned.")
+    if API_KEY:
+        print("VectorForge: LLM_API_KEY found in the environment -> %s (%s)" % (BASE_URL, MODEL))
     else:
-        print("VectorForge: LIVE mode -> %s (%s)" % (BASE_URL, MODEL))
+        print("VectorForge: no key in the environment — paste an API key in the UI, or set LLM_API_KEY.")
     print("Serving on http://%s:%d  (Ctrl+C to stop)" % (HOST, PORT))
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
 

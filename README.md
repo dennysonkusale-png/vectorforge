@@ -20,7 +20,6 @@ live-app/
   convert.py                SVG → PDF / EPS / PNG / DXF
   static/index.html         the studio UI
   test_live.py              end-to-end checks (stub model + all formats)
-  examples/                 a sample map in all four formats
   README.md                 app-specific docs
 docs/
   proof-sheet.png           SVG vs PDF vs DXF render comparison

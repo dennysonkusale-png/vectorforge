@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VectorForge — Interactive Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --p:#1A73E8;
+    --s:#0B2A4A;
+    --a:#FF6B35;
+    --sw:9;
+    --bg:#f4f2ec;
+    --surface:#ffffff;
+    --surface-2:#fbfaf6;
+    --ink:#16212b;
+    --dim:#64748b;
+    --faint:#94a3b8;
+    --line:rgba(22,33,43,.12);
+    --line-strong:rgba(22,33,43,.22);
+    --chrome:#b45309;
+    --font:'IBM Plex Sans',system-ui,sans-serif;
+    --mono:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:var(--font);
+    color:var(--ink);
+    background-color:var(--bg);
+    background-image:
+      linear-gradient(rgba(22,33,43,.045) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(22,33,43,.045) 1px,transparent 1px);
+    background-size:26px 26px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1440px;margin:0 auto;padding:28px 22px 60px}
+
+  /* ---------- header ---------- */
+  header.hero{display:flex;flex-wrap:wrap;align-items:flex-end;gap:20px;justify-content:space-between;margin-bottom:22px}
+  .brandmark{display:flex;align-items:center;gap:12px}
+  .brandmark .glyph{
+    width:38px;height:38px;border-radius:10px;background:var(--chrome);
+    display:grid;place-items:center;color:#fff;font-family:var(--mono);font-weight:600;font-size:17px;
+  }
+  h1{font-size:22px;margin:0;letter-spacing:-.01em}
+  .sub{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-top:3px}
+  .badge{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+    background:rgba(180,83,9,.09);color:var(--chrome);border:1px solid rgba(180,83,9,.25);
+    padding:6px 11px;border-radius:999px;
+  }
+
+  /* ---------- layout ---------- */
+  .app{display:grid;grid-template-columns:250px minmax(0,1fr) 330px;gap:18px;align-items:start}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(22,33,43,.04)}
+  .panel-h{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim);
+    padding:13px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;
+  }
+  .panel-h .dot{width:7px;height:7px;border-radius:50%;background:var(--chrome)}
+  .panel-b{padding:14px 15px}
+
+  /* ---------- rail ---------- */
+  .engines{display:flex;flex-direction:column;gap:6px;padding:10px}
+  .eng{
+    display:flex;flex-direction:column;gap:2px;text-align:left;cursor:pointer;
+    border:1px solid transparent;background:transparent;border-radius:10px;padding:9px 11px;
+    font-family:var(--font);transition:background .15s,border-color .15s,transform .15s;
+  }
+  .eng:hover{background:var(--surface-2);transform:translateX(2px)}
+  .eng .n{font-size:13.5px;font-weight:600}
+  .eng .t{font-family:var(--mono);font-size:10px;letter-spacing:.05em;color:var(--faint);text-transform:uppercase}
+  .eng[aria-selected="true"]{background:rgba(26,115,232,.07);border-color:rgba(26,115,232,.3)}
+  .eng[aria-selected="true"] .n{color:var(--p)}
+
+  /* ---------- controls ---------- */
+  .field{margin-bottom:14px}
+  .field:last-child{margin-bottom:0}
+  label.lb{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:7px}
+  input[type=text]{
+    width:100%;font-family:var(--font);font-size:13.5px;color:var(--ink);
+    background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:10px 11px;
+  }
+  input[type=text]:focus{outline:2px solid rgba(26,115,232,.35);outline-offset:0;border-color:var(--p)}
+  .swatches{display:flex;gap:9px}
+  .sw{flex:1}
+  .sw input[type=color]{width:100%;height:34px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer;padding:2px}
+  .sw .k{font-family:var(--mono);font-size:9px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-top:4px;display:block;text-align:center}
+  input[type=range]{width:100%;accent-color:var(--chrome)}
+  .rowv{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--dim)}
+
+  /* ---------- studio ---------- */
+  .studio-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:14px 15px;border-bottom:1px solid var(--line)}
+  .studio-bar .grow{flex:1;min-width:180px}
+  .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface-2)}
+  .seg button{
+    font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+    border:0;background:transparent;color:var(--dim);padding:9px 12px;transition:background .15s,color .15s;
+  }
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button:hover{background:rgba(22,33,43,.04)}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .btn{
+    font-family:var(--font);font-size:13.5px;font-weight:600;cursor:pointer;border:0;border-radius:9px;
+    background:var(--chrome);color:#fff;padding:11px 20px;display:inline-flex;align-items:center;gap:9px;
+    transition:filter .15s,transform .05s;
+  }
+  .btn:hover{filter:brightness(1.06)}
+  .btn:active{transform:translateY(1px)}
+  .btn[disabled]{opacity:.6;cursor:progress}
+  .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+  .btn.loading .spinner{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .stage-wrap{padding:22px;background:
+      radial-gradient(120% 90% at 50% 0%,rgba(26,115,232,.05),transparent 60%);}
+  .stage{
+    background:
+      linear-gradient(rgba(22,33,43,.035) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(22,33,43,.035) 1px,transparent 1px),
+      #fff;
+    background-size:20px 20px;
+    border:1px solid var(--line);border-radius:12px;padding:16px;
+    aspect-ratio:4/3;display:grid;place-items:center;
+  }
+  .stage svg{width:100%;height:100%;max-height:420px;display:none}
+  .stage svg.on{display:block;animation:reveal .5s cubic-bezier(.2,.7,.3,1)}
+  @keyframes reveal{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+  .stage-foot{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--faint);margin-top:10px;letter-spacing:.06em}
+
+  /* ---------- inspector ---------- */
+  .headerline{
+    font-family:var(--mono);font-size:11.5px;line-height:1.55;color:var(--ink);
+    background:rgba(26,115,232,.06);border-left:3px solid var(--p);border-radius:0 8px 8px 0;
+    padding:10px 12px;margin-bottom:14px;word-break:break-word;
+  }
+  .headerline .ph{color:var(--faint)}
+  pre.code{
+    font-family:var(--mono);font-size:11px;line-height:1.6;color:#e6edf3;background:#0f1b26;
+    border-radius:10px;padding:13px 14px;overflow:auto;max-height:230px;margin:0;white-space:pre;
+  }
+  pre.code .c{color:#7f9cb5}
+  pre.code .k{color:#7cc4ff}
+  pre.code .v{color:#f0b775}
+  details.prompt{border-top:1px solid var(--line);margin-top:14px}
+  details.prompt summary{
+    cursor:pointer;list-style:none;font-family:var(--mono);font-size:10px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--dim);padding:12px 0 0;
+  }
+  details.prompt summary::-webkit-details-marker{display:none}
+  details.prompt summary::before{content:"▸ "}
+  details.prompt[open] summary::before{content:"▾ "}
+  .prompt-txt{font-family:var(--mono);font-size:10.5px;line-height:1.65;color:var(--dim);margin-top:10px;white-space:pre-wrap}
+
+  .foot{margin-top:26px;font-family:var(--mono);font-size:10.5px;color:var(--faint);line-height:1.7;border-top:1px solid var(--line);padding-top:16px}
+  .foot b{color:var(--dim);font-weight:600}
+
+  @media (max-width:1080px){
+    .app{grid-template-columns:1fr}
+    .rail .engines{flex-direction:row;flex-wrap:wrap}
+    .eng{flex:1 1 30%}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="brandmark">
+      <div class="glyph">VF</div>
+      <div>
+        <h1>VectorForge Studio</h1>
+        <div class="sub">Six engines · one brand block · one output contract</div>
+      </div>
+    </div>
+    <span class="badge">Interactive prototype — simulated output</span>
+  </header>
+
+  <div class="app">
+
+    <!-- LEFT RAIL -->
+    <div class="rail" style="display:flex;flex-direction:column;gap:18px">
+      <div class="panel">
+        <div class="panel-h"><span class="dot"></span>Engines</div>
+        <div class="engines" id="engineRail"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><span class="dot"></span>Brand block</div>
+        <div class="panel-b">
+          <div class="field">
+            <label class="lb">Palette</label>
+            <div class="swatches">
+              <div class="sw"><input type="color" id="cPrimary" value="#1A73E8"><span class="k">Primary</span></div>
+              <div class="sw"><input type="color" id="cSecondary" value="#0B2A4A"><span class="k">Ink</span></div>
+              <div class="sw"><input type="color" id="cAccent" value="#FF6B35"><span class="k">Accent</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label class="lb">Stroke weight</label>
+            <input type="range" id="stroke" min="3" max="18" value="9">
+            <div class="rowv"><span>3</span><span id="strokeVal">9 units</span><span>18</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDIO -->
+    <div class="panel">
+      <div class="studio-bar">
+        <div class="grow">
+          <label class="lb">Subject</label>
+          <input type="text" id="subject" value="cloud upload icon">
+        </div>
+        <div>
+          <label class="lb">Output format</label>
+          <div class="seg" id="formatSeg"></div>
+        </div>
+        <button class="btn" id="genBtn"><span class="spinner"></span><span id="genLabel">Generate</span></button>
+      </div>
+      <div class="stage-wrap">
+        <div class="stage" id="stage">
+          <!-- ICON -->
+          <svg class="art" data-engine="icon" viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+            <g fill="none" stroke="var(--p)" stroke-width="var(--sw)" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M100 195 C100 165 124 150 140 152 C150 116 202 110 216 148 C248 138 268 162 264 186 C262 206 242 214 226 212 L132 212 C112 212 100 208 100 195 Z"/>
+              <path d="M182 178 L182 140"/>
+              <path d="M166 156 L182 138 L198 156"/>
+            </g>
+          </svg>
+          <!-- LOGO -->
+          <svg class="art" data-engine="logo" viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+            <rect x="46" y="112" width="96" height="96" rx="22" fill="var(--p)"/>
+            <path d="M74 186 L94 138 L114 186" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="94" cy="138" r="6" fill="var(--a)"/>
+            <text x="168" y="170" font-family="'IBM Plex Sans'" font-size="46" font-weight="700" fill="var(--s)" letter-spacing="3">NOVA</text>
+            <text x="170" y="196" font-family="'IBM Plex Mono'" font-size="13" fill="#64748b" letter-spacing="7">STUDIO</text>
+          </svg>
+          <!-- DIAGRAM -->
+          <svg class="art" data-engine="diagram" viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="arw-diagram" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6 z" fill="var(--s)"/></marker></defs>
+            <rect x="30" y="120" width="86" height="52" rx="8" fill="#fff" stroke="var(--p)" stroke-width="4"/>
+            <text x="73" y="151" text-anchor="middle" font-family="'IBM Plex Mono'" font-size="12" fill="var(--s)">INPUT</text>
+            <line x1="116" y1="146" x2="158" y2="146" stroke="var(--s)" stroke-width="3" marker-end="url(#arw-diagram)"/>
+            <polygon points="205,104 250,146 205,188 160,146" fill="none" stroke="var(--p)" stroke-width="4"/>
+            <text x="205" y="150" text-anchor="middle" font-family="'IBM Plex Mono'" font-size="11" fill="var(--s)">VALID?</text>
+            <line x1="250" y1="146" x2="292" y2="146" stroke="var(--s)" stroke-width="3" marker-end="url(#arw-diagram)"/>
+            <rect x="296" y="120" width="80" height="52" rx="8" fill="#fff" stroke="var(--p)" stroke-width="4"/>
+            <text x="336" y="151" text-anchor="middle" font-family="'IBM Plex Mono'" font-size="12" fill="var(--s)">OUTPUT</text>
+            <line x1="205" y1="188" x2="205" y2="230" stroke="var(--a)" stroke-width="3" marker-end="url(#arw-diagram)"/>
+            <rect x="160" y="234" width="90" height="44" rx="8" fill="#fff" stroke="var(--a)" stroke-width="4"/>
+            <text x="205" y="261" text-anchor="middle" font-family="'IBM Plex Mono'" font-size="12" fill="var(--s)">ERROR</text>
+          </svg>
+          <!-- MAP -->
+          <svg class="art" data-engine="map" viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="300" fill="#eef2f5"/>
+            <rect x="34" y="34" width="96" height="76" rx="10" fill="#d9e8cf"/>
+            <text x="82" y="76" text-anchor="middle" font-family="'IBM Plex Mono'" font-size="10" fill="#5a7a4a">PARK</text>
+            <path d="M-10 250 C120 236 200 268 410 248" fill="none" stroke="#cfe3f0" stroke-width="30" stroke-linecap="round"/>
+            <text x="112" y="258" font-family="'IBM Plex Mono'" font-size="10" fill="#5b8fb0">RIVER</text>
+            <line x1="0" y1="120" x2="400" y2="104" stroke="#c2ccd6" stroke-width="4"/>
+            <line x1="150" y1="0" x2="196" y2="300" stroke="#c2ccd6" stroke-width="4"/>
+            <path d="M0 196 C130 186 210 150 400 138" fill="none" stroke="var(--p)" stroke-width="9"/>
+            <text x="248" y="152" font-family="'IBM Plex Mono'" font-size="11" fill="var(--s)" transform="rotate(-8 248 152)">MG ROAD</text>
+            <circle cx="300" cy="176" r="7" fill="var(--a)"/>
+            <text x="312" y="180" font-family="'IBM Plex Mono'" font-size="10" fill="var(--s)">POI</text>
+            <g transform="translate(362,44)">
+              <path d="M0 -16 L7 8 L0 2 L-7 8 Z" fill="var(--s)"/>
+              <text x="0" y="26" text-anchor="middle" font-family="'IBM Plex Mono'" font-size="10" fill="var(--s)">N</text>
+            </g>
+          </svg>
+          <!-- CHART -->
+          <svg class="art" data-engine="chart" viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+            <g stroke="#dfe6ec" stroke-width="1">
+              <line x1="56" y1="200" x2="368" y2="200"/>
+              <line x1="56" y1="150" x2="368" y2="150"/>
+              <line x1="56" y1="100" x2="368" y2="100"/>
+            </g>
+            <line x1="56" y1="56" x2="56" y2="250" stroke="var(--s)" stroke-width="2"/>
+            <line x1="56" y1="250" x2="368" y2="250" stroke="var(--s)" stroke-width="2"/>
+            <rect x="80" y="160" width="40" height="90" rx="3" fill="var(--p)"/>
+            <rect x="140" y="110" width="40" height="140" rx="3" fill="var(--p)"/>
+            <rect x="200" y="190" width="40" height="60" rx="3" fill="var(--p)"/>
+            <rect x="260" y="75" width="40" height="175" rx="3" fill="var(--p)"/>
+            <rect x="320" y="130" width="40" height="120" rx="3" fill="var(--a)"/>
+            <g font-family="'IBM Plex Mono'" font-size="11" fill="#64748b" text-anchor="middle">
+              <text x="100" y="268">A</text><text x="160" y="268">B</text><text x="220" y="268">C</text>
+              <text x="280" y="268">D</text><text x="340" y="268">E</text>
+            </g>
+            <g font-family="'IBM Plex Mono'" font-size="10" fill="#94a3b8" text-anchor="end">
+              <text x="50" y="254">0</text><text x="50" y="204">50</text><text x="50" y="154">100</text><text x="50" y="104">150</text>
+            </g>
+            <text x="56" y="40" font-family="'IBM Plex Sans'" font-size="14" font-weight="600" fill="var(--s)">Monthly volume</text>
+          </svg>
+          <!-- UI -->
+          <svg class="art" data-engine="ui" viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+            <rect x="120" y="16" width="160" height="268" rx="22" fill="#fff" stroke="#d5dde5" stroke-width="2"/>
+            <path d="M142 16 h116 a22 22 0 0 1 22 22 v26 h-160 v-26 a22 22 0 0 1 22 -22 z" fill="var(--p)"/>
+            <text x="200" y="52" text-anchor="middle" font-family="'IBM Plex Sans'" font-size="14" font-weight="600" fill="#fff">Dashboard</text>
+            <rect x="134" y="82" width="132" height="52" rx="10" fill="#eef2f7"/>
+            <rect x="146" y="96" width="60" height="8" rx="4" fill="#c3ced9"/>
+            <rect x="146" y="112" width="90" height="8" rx="4" fill="#dbe3ea"/>
+            <rect x="134" y="144" width="132" height="52" rx="10" fill="#eef2f7"/>
+            <rect x="146" y="158" width="70" height="8" rx="4" fill="#c3ced9"/>
+            <rect x="146" y="174" width="100" height="8" rx="4" fill="#dbe3ea"/>
+            <rect x="134" y="208" width="132" height="34" rx="17" fill="var(--a)"/>
+            <text x="200" y="230" text-anchor="middle" font-family="'IBM Plex Sans'" font-size="13" font-weight="600" fill="#fff">Continue</text>
+            <circle cx="170" cy="264" r="5" fill="var(--p)"/>
+            <circle cx="200" cy="264" r="5" fill="#c3ced9"/>
+            <circle cx="230" cy="264" r="5" fill="#c3ced9"/>
+          </svg>
+        </div>
+        <div class="stage-foot">
+          <span id="canvasNote">canvas 1000 × 1000</span>
+          <span id="fnameNote">icon-cloud-upload.svg</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- INSPECTOR -->
+    <div class="panel">
+      <div class="panel-h"><span class="dot"></span>Output</div>
+      <div class="panel-b">
+        <div class="headerline" id="headerLine">—</div>
+        <label class="lb">File</label>
+        <pre class="code" id="codeOut"></pre>
+        <details class="prompt">
+          <summary>System prompt excerpt</summary>
+          <div class="prompt-txt" id="promptTxt"></div>
+        </details>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="foot">
+    <b>About this prototype.</b> The controls, brand tokens, format switch, engine rail and the
+    “Generate” flow are fully interactive. The artwork in the canvas is hand-authored sample SVG that
+    re-colours live from the brand block — it stands in for what the real engine would return, so you can
+    see the interaction and the output contract without a model call. Each engine would emit its own
+    format on demand (SVG · AI · EPS · PDF · DXF).
+  </div>
+</div>
+
+<script>
+(function(){
+  var engines = [
+    { id:"icon",    name:"IconForge",    tag:"icon / pictogram",
+      subject:"cloud upload icon", canvas:"canvas 1000 × 1000", file:"icon-cloud-upload",
+      head:function(f){return "style: line · colours: Primary, Ink · format: "+f;},
+      code:'<!-- VectorForge · IconForge -->\n<svg viewBox="0 0 1000 1000" ...>\n  <g id="icon-cloud-upload"\n     fill="none" stroke="#1A73E8"\n     stroke-width="9" stroke-linecap="round">\n    <path d="M250 488 C250 413 ..."/>\n    <path d="M455 445 L455 350"/>\n  </g>\n</svg>',
+      prompt:"You are IconForge, a vector icon engine.\nOne subject per icon, optically centred on a square canvas.\nUniform stroke weight, corner radius, cap and join across a set.\nMust survive at 16px — no detail finer than the minimum stroke.\nEmit per the SHARED OUTPUT CONTRACT; header line only."},
+
+    { id:"logo",    name:"LogoForge",    tag:"logo / mark",
+      subject:"wordmark for 'Nova Studio'", canvas:"canvas 1000 × 1000", file:"logo-nova-studio",
+      head:function(f){return "type: combination mark · monochrome-first · palette: Primary, Accent · format: "+f;},
+      code:'<!-- VectorForge · LogoForge -->\n<svg viewBox="0 0 1000 1000" ...>\n  <g id="symbol">\n    <rect x="115" y="280" width="240" height="240" rx="55" fill="#1A73E8"/>\n    <path d="M185 465 L235 345 L285 465" stroke="#fff" stroke-width="25"/>\n  </g>\n  <g id="wordmark">\n    <text ... font-family="Brand Display">NOVA</text>\n  </g>\n</svg>',
+      prompt:"You are LogoForge, a vector logo engine.\nAlways design monochrome-first — one colour before any palette.\nBuild on a clear grid; optically correct spacing and kern.\nReserve 1 × cap-height clear space; survive 16px and billboard.\nConvert letterforms to paths; header line only."},
+
+    { id:"diagram", name:"DiagramForge", tag:"technical / flowchart",
+      subject:"3-step validation flow", canvas:"canvas 1920 × 1080", file:"diagram-validation-flow",
+      head:function(f){return "type: flowchart · layers: structure, connectors, labels · format: "+f;},
+      code:'<!-- VectorForge · DiagramForge -->\n<svg viewBox="0 0 1920 1080" ...>\n  <g id="structure">\n    <rect x="144" y="432" width="413" height="250" rx="38"/>\n    <polygon points="984,312 1200,514 984,716 768,514"/>\n  </g>\n  <g id="connectors">\n    <line x1="557" y1="557" x2="768" y2="557" marker-end="url(#arrow)"/>\n  </g>\n</svg>',
+      prompt:"You are DiagramForge, a vector technical-diagram engine.\nBuild strictly on a grid; orthogonal alignment by default.\nConsistent node sizing, gaps, arrowheads across the diagram.\nSolid = flow, dashed = optional, dotted = boundary; add a legend.\nNamed layers; header line only."},
+
+    { id:"map",     name:"MapForge",     tag:"cartography",
+      subject:"city centre street map", canvas:"canvas 1920 × 1080", file:"map-city-centre",
+      head:function(f){return "type: street map · layers: water, roads, labels, furniture · format: "+f;},
+      code:'<!-- VectorForge · MapForge -->\n<svg viewBox="0 0 1920 1080" ...>\n  <g id="water">\n    <path d="M0 900 C600 850 1000 970 1920 890" stroke="#CFE3F0" stroke-width="145"/>\n  </g>\n  <g id="roads">\n    <path d="M0 706 C620 670 1000 540 1920 497" stroke="#1A73E8" stroke-width="43"/>\n  </g>\n  <g id="labels">…</g>\n</svg>',
+      prompt:"You are MapForge, a vector cartography engine.\nRoad hierarchy by weight and colour; clean junctions.\nWater as smooth consistent-width curves; terrain by contour or bands.\nLabel hierarchy: region > city > street > POI, with halos.\nNever pass a fabricated map as survey-accurate; header line only."},
+
+    { id:"chart",   name:"ChartForge",   tag:"data visualisation",
+      subject:"monthly volume by segment", canvas:"canvas 1200 × 800", file:"chart-monthly-volume",
+      head:function(f){return "type: bar chart · source: assumed values (stated) · palette: Primary, Accent · format: "+f;},
+      code:'<!-- VectorForge · ChartForge -->\n<svg viewBox="0 0 1200 800" ...>\n  <g id="axes">\n    <line x1="168" y1="168" x2="168" y2="750"/>\n    <line x1="168" y1="750" x2="1104" y2="750"/>\n  </g>\n  <g id="series">\n    <rect x="240" y="480" width="120" height="270"/>\n    <!-- bars start at zero baseline -->\n  </g>\n</svg>',
+      prompt:"You are ChartForge, a vector data-visualisation engine.\nEncode data truthfully — bars start at zero, no truncated axes.\nArea marks scale by area, not radius. One scale per axis.\nIf a chart type would misrepresent data, produce a better one.\nState source or assumption; header line only."},
+
+    { id:"ui",      name:"UIForge",      tag:"UI / UX design",
+      subject:"mobile dashboard screen", canvas:"canvas 390 × 844", file:"ui-dashboard-mobile",
+      head:function(f){return "platform: mobile · fidelity: high · screens: 1 · grid: 8-unit · format: "+f;},
+      code:'<!-- VectorForge · UIForge -->\n<svg viewBox="0 0 390 844" ...>\n  <g id="navigation">\n    <path d="M0 0 h390 v116 h-390 z" fill="#1A73E8"/>\n  </g>\n  <g id="components">\n    <rect x="24" y="140" width="342" height="132" rx="24"/>\n    <rect x="24" y="428" width="342" height="88" rx="44" fill="#FF6B35"/>\n  </g>\n</svg>',
+      prompt:"You are UIForge, a vector UI/UX design engine.\nLay everything on an 8-unit spacing grid; consistent components.\nRespect platform conventions — 44×44 tap targets, safe areas.\nShow states: default, hover, focus, active, disabled, error.\nAccessible contrast; never meaning by colour alone; header line only."}
+  ];
+
+  var formats = ["svg","ai","eps","pdf","dxf"];
+  var current = engines[0];
+  var currentFormat = "svg";
+
+  var rail = document.getElementById("engineRail");
+  var formatSeg = document.getElementById("formatSeg");
+  var stage = document.getElementById("stage");
+  var subjectInput = document.getElementById("subject");
+  var headerLine = document.getElementById("headerLine");
+  var codeOut = document.getElementById("codeOut");
+  var promptTxt = document.getElementById("promptTxt");
+  var canvasNote = document.getElementById("canvasNote");
+  var fnameNote = document.getElementById("fnameNote");
+  var genBtn = document.getElementById("genBtn");
+  var genLabel = document.getElementById("genLabel");
+
+  /* build engine rail */
+  engines.forEach(function(e){
+    var b = document.createElement("button");
+    b.className = "eng";
+    b.setAttribute("role","tab");
+    b.setAttribute("aria-selected", e.id === current.id ? "true":"false");
+    b.dataset.id = e.id;
+    b.innerHTML = '<span class="n">'+e.name+'</span><span class="t">'+e.tag+'</span>';
+    b.addEventListener("click", function(){ selectEngine(e.id); });
+    rail.appendChild(b);
+  });
+
+  /* build format segment */
+  formats.forEach(function(f){
+    var b = document.createElement("button");
+    b.textContent = "."+f;
+    b.setAttribute("aria-pressed", f === currentFormat ? "true":"false");
+    b.addEventListener("click", function(){ selectFormat(f); });
+    formatSeg.appendChild(b);
+  });
+
+  function selectEngine(id){
+    current = engines.filter(function(e){return e.id===id;})[0];
+    Array.prototype.forEach.call(rail.children, function(c){
+      c.setAttribute("aria-selected", c.dataset.id === id ? "true":"false");
+    });
+    Array.prototype.forEach.call(stage.querySelectorAll("svg.art"), function(s){
+      s.classList.toggle("on", s.dataset.engine === id);
+    });
+    subjectInput.value = current.subject;
+    canvasNote.textContent = current.canvas;
+    updateOutput();
+  }
+
+  function selectFormat(f){
+    currentFormat = f;
+    Array.prototype.forEach.call(formatSeg.children, function(c){
+      c.setAttribute("aria-pressed", c.textContent === "."+f ? "true":"false");
+    });
+    updateOutput();
+  }
+
+  function updateOutput(){
+    var hex = document.getElementById("cPrimary").value.toUpperCase();
+    headerLine.textContent = current.head("."+currentFormat);
+    fnameNote.textContent = current.file + "." + currentFormat;
+    var code = current.code.replace(/#1A73E8/gi, hex);
+    codeOut.textContent = code;
+    promptTxt.textContent = current.prompt;
+  }
+
+  /* brand block bindings */
+  function bindColor(id, varName){
+    var el = document.getElementById(id);
+    el.addEventListener("input", function(){
+      document.documentElement.style.setProperty(varName, el.value);
+      updateOutput();
+    });
+  }
+  bindColor("cPrimary","--p");
+  bindColor("cSecondary","--s");
+  bindColor("cAccent","--a");
+
+  var stroke = document.getElementById("stroke");
+  var strokeVal = document.getElementById("strokeVal");
+  stroke.addEventListener("input", function(){
+    document.documentElement.style.setProperty("--sw", stroke.value);
+    strokeVal.textContent = stroke.value + " units";
+  });
+
+  /* generate flow */
+  genBtn.addEventListener("click", function(){
+    if(genBtn.classList.contains("loading")) return;
+    genBtn.classList.add("loading");
+    genLabel.textContent = "Generating…";
+    var art = stage.querySelector('svg.art[data-engine="'+current.id+'"]');
+    art.classList.remove("on");
+    setTimeout(function(){
+      art.classList.add("on");
+      genBtn.classList.remove("loading");
+      genLabel.textContent = "Generate";
+    }, 750);
+  });
+
+  selectEngine("icon");
+})();
+</script>
+</body>
+</html>

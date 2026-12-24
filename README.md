@@ -4,6 +4,8 @@ Prompt + tooling for an LLM that produces **vector graphics** — SVG, PDF, EPS,
 
 An LLM emits text, so the honest way to hit these formats is: **the model writes SVG**, and a converter derives the rest. This repo contains the prompts, a static prototype, a working local app, and a proof that the format pipeline holds.
 
+![VectorForge studio](docs/studio.png)
+
 ## What's here
 
 ```
